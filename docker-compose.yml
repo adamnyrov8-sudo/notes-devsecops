@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:16
+    container_name: notes_db
+    environment:
+      POSTGRES_DB: notesdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - notes_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  audit-service:
+    build: ./audit-service
+    container_name: audit_service
+    ports:
+      - "8083:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Database=notesdb;Username=postgres;Password=postgres_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - notes_net
+
+  tags-service:
+    build: ./tags-service
+    container_name: tags_service
+    ports:
+      - "8082:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Database=notesdb;Username=postgres;Password=postgres_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - notes_net
+
+  notes-service:
+    build: ./notes-service
+    container_name: notes_service
+    ports:
+      - "8081:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=db;Database=notesdb;Username=postgres;Password=postgres_password
+      - TagsServiceUrl=http://tags-service:8080
+      - AuditServiceUrl=http://audit-service:8080
+    depends_on:
+      db:
+        condition: service_healthy
+      tags-service:
+        condition: service_started
+      audit-service:
+        condition: service_started
+    networks:
+      - notes_net
+
+volumes:
+  db_data:
+
+networks:
+  notes_net:
+    driver: bridge
