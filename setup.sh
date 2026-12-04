@@ -305,3 +305,5 @@ app.MapGet("/api/notes", async () =>
 });
 
 app.Run();
+EOF
+EOF
